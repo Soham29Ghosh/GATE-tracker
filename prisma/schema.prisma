@@ -1,0 +1,153 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SubjectName {
+  OS
+  DBMS
+  CN
+  TOC
+  COA
+  DSA
+  MATHS
+}
+
+enum ProgressStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  STRONG
+  WEAK
+  REVISION_NEEDED
+}
+
+enum StudyType {
+  LECTURE
+  REVISION
+  PRACTICE
+}
+
+enum TestType {
+  WEEKLY_QUIZ
+  SUBJECT_TEST
+  MOCK_TEST
+}
+
+enum DailyTaskKind {
+  LECTURE
+  NOTES
+  REVISION
+  MCQS
+  PYQS
+  CUSTOM
+}
+
+model User {
+  id                 String            @id @default(cuid())
+  name               String
+  email              String            @unique
+  passwordHash       String
+  studyGoalHours     Int               @default(1200)
+  dailyTargetMinutes Int               @default(360)
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  dailyPlans         DailyPlan[]
+  studySessions      StudySession[]
+  subjectProgress    SubjectProgress[]
+  topicProgress      TopicProgress[]
+  testResults        TestResult[]
+}
+
+model DailyPlan {
+  id        String          @id @default(cuid())
+  userId    String
+  planDate  String
+  notes     String?
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     DailyPlanItem[]
+
+  @@unique([userId, planDate])
+}
+
+model DailyPlanItem {
+  id          String        @id @default(cuid())
+  dailyPlanId String
+  title       String
+  kind        DailyTaskKind
+  completed   Boolean       @default(false)
+  sortOrder   Int           @default(0)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  dailyPlan   DailyPlan     @relation(fields: [dailyPlanId], references: [id], onDelete: Cascade)
+}
+
+model SubjectProgress {
+  id                       String         @id @default(cuid())
+  userId                   String
+  subject                  SubjectName
+  syllabusCompletion       Int            @default(0)
+  lectureCompletion        Int            @default(0)
+  pyqCompletion            Int            @default(0)
+  revisionCyclesCompleted  Int            @default(0)
+  status                   ProgressStatus @default(NOT_STARTED)
+  weaknessScore            Float          @default(0)
+  createdAt                DateTime       @default(now())
+  updatedAt                DateTime       @updatedAt
+  user                     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topics                   TopicProgress[]
+
+  @@unique([userId, subject])
+}
+
+model TopicProgress {
+  id               String         @id @default(cuid())
+  userId           String
+  subjectProgressId String
+  topic            String
+  lectureCompleted Boolean        @default(false)
+  notesCreated     Boolean        @default(false)
+  notesRevised     Boolean        @default(false)
+  revisionCount    Int            @default(0)
+  lastRevisionAt   DateTime?
+  pyqCompletion    Int            @default(0)
+  status           ProgressStatus @default(NOT_STARTED)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectProgress  SubjectProgress @relation(fields: [subjectProgressId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, subjectProgressId, topic])
+}
+
+model StudySession {
+  id              String      @id @default(cuid())
+  userId          String
+  subject         SubjectName
+  topic           String
+  studyType       StudyType
+  durationMinutes Int
+  completedAt     DateTime    @default(now())
+  createdAt       DateTime    @default(now())
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model TestResult {
+  id        String      @id @default(cuid())
+  userId    String
+  subject   SubjectName
+  topic     String?
+  testType  TestType
+  score     Int
+  maxScore  Int
+  accuracy  Float
+  testDate  DateTime    @default(now())
+  createdAt DateTime    @default(now())
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
